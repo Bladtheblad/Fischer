@@ -7,6 +7,7 @@ const { validateRegistration, validateLogin } = require('./validate');
 const { COOKIE_NAME, createSession, findSession, deleteSession, readCookie } = require('./sessions');
 const { rateLimit } = require('./rateLimit');
 const { MFA_COOKIE, createChallenge, challengeCookieOptions, createMfaRouter } = require('./mfa');
+const { hashForLog, passwordHashSummary } = require('./logger');
 
 const LOGIN_FAILED = 'Incorrect username/email or password.';
 
@@ -22,7 +23,16 @@ function publicUser(user) {
   };
 }
 
-function createApp({ users, sessions, mfaChallenges, config }) {
+// Fields sent as objects or arrays instead of text, e.g. { "password": { "$gt": "" } }.
+// That's the shape of a NoSQL injection attack, so it gets its own log entry.
+function nonStringFields(body) {
+  if (!body || typeof body !== 'object') return [];
+  return Object.keys(body).filter((key) => body[key] !== null && typeof body[key] === 'object');
+}
+
+// `audit` writes the custom security log (see logger.js). Tests and local
+// development leave it out, and nothing is logged.
+function createApp({ users, sessions, mfaChallenges, config, audit = () => {} }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -64,12 +74,19 @@ function createApp({ users, sessions, mfaChallenges, config }) {
 
   // Creates a login session and sends the session cookie. Used by normal login,
   // and by MFA login once the 6-digit code is accepted.
-  async function startSession(req, res, user) {
+  async function startSession(req, res, user, { mfa = false } = {}) {
     const token = await createSession(sessions, user._id, config.sessionDays);
+    audit('auth.login.succeeded', req, { userId: String(user._id), username: user.username, mfa });
     await users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
     res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: config.sessionDays * 24 * 60 * 60 * 1000 });
     res.json({ message: 'Logged in.', user: publicUser(user) });
   }
+
+  const logRateLimit = (req) => audit('security.rate_limited', req);
+  const logInjection = (req) => {
+    const fields = nonStringFields(req.body);
+    if (fields.length) audit('security.injection_attempt', req, { fields });
+  };
 
   const api = express.Router();
 
@@ -79,10 +96,11 @@ function createApp({ users, sessions, mfaChallenges, config }) {
 
   api.post(
     '/auth/register',
-    rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many sign-up attempts. Try again in a few minutes.' }),
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many sign-up attempts. Try again in a few minutes.', onLimit: logRateLimit }),
     async (req, res) => {
       const { errors, value } = validateRegistration(req.body);
       if (Object.keys(errors).length) {
+        logInjection(req);
         return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
       }
 
@@ -118,16 +136,18 @@ function createApp({ users, sessions, mfaChallenges, config }) {
         throw err;
       }
 
+      audit('user.registered', req, { userId: String(user._id), username: user.username, password: passwordHashSummary() });
       res.status(201).json({ message: 'Account created.', user: publicUser(user) });
     }
   );
 
   api.post(
     '/auth/login',
-    rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many login attempts. Try again in 15 minutes.' }),
+    rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: 'Too many login attempts. Try again in 15 minutes.', onLimit: logRateLimit }),
     async (req, res) => {
       const { errors, value } = validateLogin(req.body);
       if (Object.keys(errors).length) {
+        logInjection(req);
         return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
       }
 
@@ -140,6 +160,11 @@ function createApp({ users, sessions, mfaChallenges, config }) {
       // response time doesn't reveal which usernames are registered.
       const ok = await verifyPassword(value.password, user ? user.passwordHash : await dummyHash());
       if (!user || !ok) {
+        audit('auth.login.failed', req, {
+          reason: user ? 'bad_password' : 'unknown_user',
+          userId: user ? String(user._id) : undefined,
+          identifierHash: hashForLog(value.identifier), // never the typed text itself
+        });
         return res.status(401).json({ error: LOGIN_FAILED });
       }
 
@@ -148,6 +173,7 @@ function createApp({ users, sessions, mfaChallenges, config }) {
       if (user.mfaEnabled) {
         const challenge = await createChallenge(mfaChallenges, user._id);
         res.cookie(MFA_COOKIE, challenge, challengeCookieOptions(cookieOptions));
+        audit('auth.login.mfa_required', req, { userId: String(user._id), username: user.username });
         return res.json({ mfaRequired: true, message: 'Enter the 6-digit code from your authenticator app.' });
       }
 
@@ -155,9 +181,11 @@ function createApp({ users, sessions, mfaChallenges, config }) {
     }
   );
 
-  api.use('/auth/mfa', createMfaRouter({ users, mfaChallenges, cookieOptions, requireAuth, startSession }));
+  api.use('/auth/mfa', createMfaRouter({ users, mfaChallenges, cookieOptions, requireAuth, startSession, audit }));
 
   api.post('/auth/logout', async (req, res) => {
+    const session = await findSession(sessions, readCookie(req));
+    if (session) audit('auth.logout', req, { userId: String(session.userId) });
     await deleteSession(sessions, readCookie(req));
     res.clearCookie(COOKIE_NAME, cookieOptions);
     res.json({ message: 'Logged out.' });

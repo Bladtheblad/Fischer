@@ -4,6 +4,7 @@
 const { loadConfig } = require('./config');
 const { connectDatabase, describeUri } = require('./db');
 const { createApp } = require('./app');
+const { createAuditLogger } = require('./logger');
 
 async function main() {
   const config = loadConfig();
@@ -11,7 +12,11 @@ async function main() {
   const { client, users, sessions, mfaChallenges } = await connectDatabase(config.mongoUri, config.dbName);
   console.log('Connected to MongoDB.');
 
-  const app = createApp({ users, sessions, mfaChallenges, config });
+  // Custom security log. On the VM, LOG_FILE=/var/log/fischer/app.log (set in the systemd service).
+  const audit = createAuditLogger({ file: process.env.LOG_FILE });
+  console.log(`Security log: ${process.env.LOG_FILE || 'journal (LOG_FILE not set)'}`);
+
+  const app = createApp({ users, sessions, mfaChallenges, config, audit });
   const server = app.listen(config.port, config.host, () => {
     console.log(`Fischer API listening on ${config.host}:${config.port}`);
   });

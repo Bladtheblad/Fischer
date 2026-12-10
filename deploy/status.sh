@@ -48,6 +48,13 @@ case "$VLAN_IP" in
     service_state fischer-api
     expect_open "$DB" 27017 "MongoDB on the database VM"
     printf '  API health: %s\n' "$(curl -s -m 5 http://127.0.0.1:3000/api/health || echo 'no response')"
+    if [[ -f /var/log/fischer/app.log ]]; then
+      ok "Security log: /var/log/fischer/app.log ($(wc -l < /var/log/fischer/app.log) events)"
+      echo "  Last 3 security events:"
+      tail -n 3 /var/log/fischer/app.log | sed 's/^/    /'
+    else
+      echo "  ! No security log yet at /var/log/fischer/app.log (log in once to create it)"
+    fi
     ;;
   "$DB")
     service_state mongod

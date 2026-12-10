@@ -1,0 +1,12 @@
+# Rotates Fischer's custom security log on the back-end VM.
+# Installed to /etc/logrotate.d/fischer by deploy/backend-deploy.sh
+/var/log/fischer/*.log {
+    su fischer-api fischer-api
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

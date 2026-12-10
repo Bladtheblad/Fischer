@@ -11,6 +11,11 @@ Group=fischer-api
 WorkingDirectory=/opt/fischer/backend
 EnvironmentFile=/etc/fischer/api.env
 Environment=NODE_ENV=production
+# Custom security log. systemd creates /var/log/fischer, owned by the service user,
+# and it stays writable even though ProtectSystem=strict makes the rest read-only.
+Environment=LOG_FILE=/var/log/fischer/app.log
+LogsDirectory=fischer
+LogsDirectoryMode=0750
 ExecStart=/usr/bin/node src/server.js
 Restart=on-failure
 RestartSec=5

@@ -11,6 +11,7 @@ const R = 8; // block size
 const P = 1; // parallelism
 const KEY_LENGTH = 64;
 const SALT_BYTES = 16;
+const SCRYPT_PARAMS = { N, r: R, p: P, keyBytes: KEY_LENGTH, saltBytes: SALT_BYTES };
 
 async function hashPassword(password) {
   const salt = crypto.randomBytes(SALT_BYTES);
@@ -41,4 +42,4 @@ function dummyHash() {
   return dummyHashPromise;
 }
 
-module.exports = { hashPassword, verifyPassword, dummyHash };
+module.exports = { hashPassword, verifyPassword, dummyHash, SCRYPT_PARAMS };

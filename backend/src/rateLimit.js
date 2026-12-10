@@ -1,7 +1,7 @@
 // Simple in-memory rate limiter: at most `max` requests per `windowMs` per key.
 // Slows down password-guessing attacks on login and spam on registration.
 
-function rateLimit({ windowMs, max, message }) {
+function rateLimit({ windowMs, max, message, onLimit }) {
   const hits = new Map();
 
   const cleanup = setInterval(() => {
@@ -23,6 +23,7 @@ function rateLimit({ windowMs, max, message }) {
     entry.count += 1;
 
     if (entry.count > max) {
+      if (onLimit && entry.count === max + 1) onLimit(req); // log once per window, not every blocked try
       res.set('Retry-After', String(Math.ceil((entry.resetAt - now) / 1000)));
       return res.status(429).json({ error: message });
     }

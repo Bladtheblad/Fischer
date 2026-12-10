@@ -72,6 +72,7 @@ fi
 
 # ---- systemd service ----
 install -m 644 "$REPO/deploy/systemd/fischer-api.service" /etc/systemd/system/fischer-api.service
+install -m 644 "$REPO/deploy/logrotate/fischer" /etc/logrotate.d/fischer  # rotate the security log weekly
 systemctl daemon-reload
 systemctl enable "$SERVICE" >/dev/null
 systemctl restart "$SERVICE"
@@ -81,6 +82,7 @@ for _ in $(seq 1 20); do
   if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then
     echo
     echo "Fischer API is running:  $(curl -fsS http://127.0.0.1:3000/api/health)"
+    echo "Security log:            /var/log/fischer/app.log  (view: sudo tail -f /var/log/fischer/app.log)"
     exit 0
   fi
   sleep 1

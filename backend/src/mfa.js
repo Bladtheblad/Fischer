@@ -100,7 +100,12 @@ function createMfaRouter({ users, mfaChallenges, cookieOptions, requireAuth, sta
 
   router.post(
     '/verify',
-    rateLimit({ windowMs: 15 * 60 * 1000, max: 20, message: 'Too many attempts. Try again in 15 minutes.' }),
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max: 20,
+      message: 'Too many attempts. Try again in 15 minutes.',
+      onLimit: (req) => audit('security.rate_limited', req),
+    }),
     async (req, res) => {
       const expired = () => {
         res.clearCookie(MFA_COOKIE, { ...cookieOptions, path: MFA_COOKIE_PATH });
