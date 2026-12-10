@@ -239,3 +239,77 @@ sudo bash deploy/frontend-deploy.sh
 - **Why divide by hours in the standard deviation?** Sessions have different lengths. Treating each hour as an independent result means a session of h hours has variance σ²·h, so each squared miss is divided by h.
 - **Risk of ruin** is the standard result for a random walk with drift w and variance σ² per hour: the chance of ever hitting $0 from bankroll B is e^(−2wB/σ²).
 - **Security:** every field is validated on the server; amounts must be numbers or numeric text (so `{"$gt": 0}` is rejected and logged as an injection attempt); text search is escaped before it reaches MongoDB's `$regex`; every query includes the logged-in user's ID.
+
+---
+
+# Part B2 — Pascal Preflop Trainer
+
+## What it adds
+
+A **Pascal Trainer** page (`trainer.html`, linked from the dashboard and the menu):
+
+- The server deals two cards and a seat. Everyone before you has folded: **Raise** or **Fold**? (Keys: **R**, **F**, then **N** for the next hand.)
+- Instant feedback: **Correct** or **Not quite**, why, and the full **opening chart** for that seat with your hand outlined.
+- Progress: accuracy, hands played, streak, last 20 hands, **accuracy by position**, and a **coaching tip** ("You fold too many hands on the Button").
+
+**API lookup requirement:** the cards come from the public **Deck of Cards API** (deckofcardsapi.com). The back end calls it over the internet through its NAT adapter. If the API can't be reached, the trainer deals from a local shuffle instead, the page says so, and a `trainer.deck_api_unavailable` warning goes into the security log.
+
+Answered hands are stored in a new MongoDB collection, `trainerHands`, created automatically.
+
+## Commits (laptop)
+
+Same as before: extract each zip, `robocopy` it over your project, then commit with its message, **in order**:
+
+| Order | Zip | Commit message |
+| --- | --- | --- |
+| 9 | `fischer-m3-9-deck-api.zip` | `Add Deck of Cards API client with local fallback` |
+| 10 | `fischer-m3-10-trainer-api.zip` | `Add preflop ranges and trainer API with server-side scoring` |
+| 11 | `fischer-m3-11-trainer-page.zip` | `Add Pascal Trainer page with range chart and progress` |
+| 12 | `fischer-m3-12-docs.zip` | `Document the Pascal Trainer and Deck of Cards API` |
+
+Then `git push`.
+
+## Deploy (VMs)
+
+On the **back end** (`ssh -p 2222 bladimir@localhost`, then `ssh bladimir@10.10.0.20`):
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/backend-deploy.sh
+```
+
+Check that the back end can reach the Deck of Cards API:
+```
+curl -s "https://deckofcardsapi.com/api/deck/new/shuffle/?deck_count=1"
+```
+You should see `"success": true` and a `deck_id`. Then:
+```
+exit
+```
+
+On the **front end**:
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/frontend-deploy.sh
+```
+
+## Try it
+
+1. Open **http://localhost:8080**, press **Ctrl + F5**, and log in.
+2. On the dashboard, click **Open Pascal Trainer**.
+3. Under the cards it should say **"Cards dealt by the Deck of Cards API (deckofcardsapi.com)"**. If it says "dealt locally," the back end can't reach the internet: check that its Adapter 1 (NAT) is connected, then run the `curl` command above.
+4. Play 10–20 hands. Watch **Accuracy by position** fill in, and the coaching tip appear.
+
+## Explaining it
+
+- **Why positions matter:** the later you act, the fewer players are left who could have a better hand, so you can raise more hands. The chart opens about 17% of hands Under the Gun and 43% on the Button.
+- **Why score on the server?** If the browser knew the answer, anyone could read it in the developer tools. The answer is stored with the dealt hand in MongoDB and only revealed after you answer, and each hand can be answered once.
+- **Why a fallback?** External APIs go down. A secure local shuffle keeps the trainer working, and the outage is logged so an admin can see it.
+- **Firewall:** the back end's UFW allows all outgoing traffic, so it can call the API; incoming connections are still only accepted from the front end.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| Page says "dealt locally" | On the back end, run the `curl` command above. If it fails, the back end has no internet: in VirtualBox, check **fischer-backend → Settings → Network → Adapter 1** is **NAT** and **Cable Connected**. |
+| See API outages in the log | On the back end: `sudo grep deck_api_unavailable /var/log/fischer/app.log` |
+| "That hand is no longer open" | You dealt a new hand in another tab. Click **Next hand**. |

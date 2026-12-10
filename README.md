@@ -18,7 +18,7 @@ Fischer is for study and tracking only. It involves no real-money play.
 | --- | --- | --- |
 | 1. Front end: Home, Login, Register pages hosted on 1 VM | Nov 10, 2026 | ✅ Done |
 | 2. Accounts and login across 3 VMs on a VLAN, password hashing, UFW, basic logs | Nov 24, 2026 | ✅ Done |
-| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | 🔨 In progress: MFA, security logs, and Bankroll Stats done |
+| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | 🔨 In progress: MFA, security logs, Bankroll Stats, and Pascal Trainer done |
 
 ## Architecture
 
@@ -54,6 +54,10 @@ The VMs share a VirtualBox internal network (`fischer-vlan`, 10.10.0.0/24).
 | DELETE | `/api/bankroll/sessions/:id` | Delete one of your sessions |
 | GET | `/api/bankroll/stats` | Win rate, 95% confidence interval, standard deviation, risk of ruin, bankroll check (same filters) |
 | PUT | `/api/bankroll/settings` | Set your `startingBankroll` |
+| POST | `/api/trainer/deal` | Deal a hand (two cards from the Deck of Cards API) and a position |
+| POST | `/api/trainer/answer` | Answer the dealt hand: `handId`, `action` (`raise` or `fold`); scored on the server |
+| GET | `/api/trainer/stats` | Trainer accuracy overall and by position, streak, coaching tip |
+| GET | `/api/trainer/ranges` | The opening chart for every position |
 
 ## The math behind Bankroll Stats
 
@@ -68,6 +72,17 @@ Each session has a profit r (cash-out − buy-in) and a length h in hours.
 | Bankroll check | bankroll ÷ (100 big blinds) | Buy-ins for your main cash stakes; aim for 20–30+ |
 
 The formulas live in `backend/src/stats.js` and are tested against hand-worked numbers in `backend/test/stats.test.js`.
+
+## Pascal Preflop Trainer and the Deck of Cards API
+
+The trainer deals two cards and a table position (6-handed: UTG, HJ, CO, BTN, SB) after everyone before you has folded, and asks: **raise or fold?** Answers are scored on the server against a simplified standard opening chart (100 big blinds), which widens from about 17% of hands Under the Gun to 43% on the Button.
+
+- **External API lookup:** cards come from the public [Deck of Cards API](https://deckofcardsapi.com/). The back end shuffles a deck (`/api/deck/new/shuffle/`) and draws two cards at a time (`/api/deck/<id>/draw/?count=2`), reaching the internet through the back-end VM's outbound-only NAT adapter.
+- **Fallback:** if the API is slow (3-second timeout) or down, cards are dealt from a local shuffle using Node's secure random numbers, and the outage is written to the security log (at most once every 5 minutes).
+- **No peeking:** the correct answer is stored with the dealt hand and only sent to the browser after the user answers. Each hand can be answered once.
+- **Progress:** accuracy overall and by position, current streak, last-20 accuracy, and a coaching tip for the weakest position (too loose or too tight).
+
+The ranges live in `backend/src/ranges.js`, written in standard range notation (`55+`, `A2s+`, `KTo+`).
 
 ## Security
 
@@ -130,6 +145,6 @@ As required by the course guidelines:
 - **Milestone 1:** Claude generated the initial HTML, CSS, and JavaScript for the Home, Login, and Register pages, plus the nginx config and deploy script.
 - **Milestone 2:** Claude generated the back-end API (Express routes, scrypt hashing, sessions, validation, tests), the dashboard page, the front-end API integration, the MongoDB schema and indexes, and the VM setup scripts (VLAN, UFW, MongoDB, systemd).
 
-- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, the Bankroll Stats Engine (sessions API, statistics formulas, Stats page and graph), and tests.
+- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, the Bankroll Stats Engine (sessions API, statistics formulas, Stats page and graph), the Pascal Trainer (Deck of Cards API client, opening ranges, trainer API and page), and tests.
 
 I reviewed, tested, deployed, and configured everything on my VMs. Later AI-assisted work will be listed here and noted in commit messages.
