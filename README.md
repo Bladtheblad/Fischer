@@ -18,7 +18,7 @@ Fischer is for study and tracking only. It involves no real-money play.
 | --- | --- | --- |
 | 1. Front end: Home, Login, Register pages hosted on 1 VM | Nov 10, 2026 | ✅ Done |
 | 2. Accounts and login across 3 VMs on a VLAN, password hashing, UFW, basic logs | Nov 24, 2026 | ✅ Done |
-| 3. Full functionality, email verification, custom logging | Dec 8, 2026 | Not started |
+| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | 🔨 In progress: MFA and security logs done |
 
 ## Architecture
 
@@ -45,10 +45,16 @@ The VMs share a VirtualBox internal network (`fischer-vlan`, 10.10.0.0/24).
 | POST | `/api/auth/login` | Log in with `identifier` (username or email) and `password`; sets a session cookie |
 | POST | `/api/auth/logout` | End the session |
 | GET | `/api/auth/me` | The logged-in user |
+| POST | `/api/auth/mfa/setup` | Start turning on two-step verification (returns a secret for the authenticator app) |
+| POST | `/api/auth/mfa/enable` | Finish turning it on with a 6-digit `code` |
+| POST | `/api/auth/mfa/verify` | Second login step: the 6-digit `code` |
+| POST | `/api/auth/mfa/disable` | Turn it off with a current `code` |
 
 ## Security
 
 - Passwords hashed with **scrypt** (built into Node.js), with a random salt per password
+- **Two-step verification (MFA)** with authenticator-app codes (TOTP, RFC 6238), built on Node's `crypto` module; codes can't be reused, and each login allows 5 wrong codes
+- **Custom security log** at `/var/log/fischer/app.log` (JSON lines): sign-ups, logins, failed logins, MFA changes, rate limits, and injection attempts. Passwords never appear in it; failed-login usernames are stored as SHA-256 fingerprints
 - Session tokens in **HttpOnly, SameSite=Strict** cookies; only a SHA-256 hash of each token is stored
 - Server-side validation; every field must be a plain string, which blocks **NoSQL injection**
 - Login and registration **rate-limited** per IP
@@ -69,6 +75,7 @@ fischer/
 │   └── test/                 automated tests (npm test)
 ├── deploy/                   Setup scripts for each VM
 │   ├── vm-init.sh            hostname + static VLAN IP
+│   ├── logrotate/fischer     weekly rotation of the security log
 │   ├── firewall.sh           UFW rules per VM
 │   ├── database-setup.sh     MongoDB install + users + authentication
 │   ├── backend-deploy.sh     API install as a systemd service
@@ -78,7 +85,8 @@ fischer/
 │   └── systemd/fischer-api.service
 └── docs/
     ├── milestone-1-setup.md
-    └── milestone-2-setup.md
+    ├── milestone-2-setup.md
+    └── milestone-3-setup.md
 ```
 
 ## Run the tests
@@ -93,7 +101,7 @@ The tests use an in-memory stand-in for MongoDB, so they run anywhere.
 
 ## Deploy
 
-Step-by-step instructions: [docs/milestone-2-setup.md](docs/milestone-2-setup.md).
+Step-by-step instructions: [docs/milestone-2-setup.md](docs/milestone-2-setup.md) (VMs, VLAN, database), then [docs/milestone-3-setup.md](docs/milestone-3-setup.md) (MFA and security logs).
 
 ## AI usage
 
@@ -102,5 +110,7 @@ As required by the course guidelines:
 - **Claude (Anthropic)** helped brainstorm the project, draft the proposal, and generate the page mockups.
 - **Milestone 1:** Claude generated the initial HTML, CSS, and JavaScript for the Home, Login, and Register pages, plus the nginx config and deploy script.
 - **Milestone 2:** Claude generated the back-end API (Express routes, scrypt hashing, sessions, validation, tests), the dashboard page, the front-end API integration, the MongoDB schema and indexes, and the VM setup scripts (VLAN, UFW, MongoDB, systemd).
+
+- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, and tests.
 
 I reviewed, tested, deployed, and configured everything on my VMs. Later AI-assisted work will be listed here and noted in commit messages.

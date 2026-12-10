@@ -1,0 +1,181 @@
+# Milestone 3 setup guide — Part A: MFA and security logs
+
+Milestone 3 requires (from the project spec):
+
+- [x] Hosted in at least 3 VMs on a VLAN (FE, BE, DB) — done in Milestone 2
+- [ ] **Multi-Factor Authentication** or Email Verification → **Part A** (this guide)
+- [ ] **Logging and password hashing within logs** → **Part A** (this guide)
+- [ ] **System AND custom logs** → **Part A** (this guide)
+- [ ] Complete website and all specific deliverables → Part B (poker features)
+- [ ] Trello + GitHub updated
+
+Part A takes about **30 minutes** to deploy.
+
+---
+
+## What Part A adds
+
+### Two-step verification (MFA)
+
+Users can turn on **two-step verification** from the dashboard. After that, logging in takes the password **and** a 6-digit code from an authenticator app on their phone (Google Authenticator, Microsoft Authenticator, Authy).
+
+- The codes are **TOTP** (time-based one-time passwords, RFC 6238), computed with Node's built-in `crypto` module. No extra library was needed.
+- The server and the phone share a secret key. Every 30 seconds, both compute `HMAC-SHA1(secret, time step)` and turn it into a 6-digit number.
+- A correct password with MFA on gives a **5-minute challenge cookie**, not a session. Only a correct code turns it into a real login.
+- Each challenge allows **5 wrong codes**, then the user has to log in again.
+- A code **can't be reused** once accepted.
+
+### Custom security log
+
+The back end writes every security event as one JSON line to **`/var/log/fischer/app.log`**:
+
+| Event | When |
+| --- | --- |
+| `user.registered` | Account created; records that the password was stored as a salted **scrypt** hash |
+| `auth.login.succeeded` | Login worked (`mfa: true` if a code was used) |
+| `auth.login.failed` | Wrong password or unknown user; the username is stored only as a **SHA-256 fingerprint** |
+| `auth.login.mfa_required` | Password right, waiting for the 6-digit code |
+| `auth.mfa.enabled` / `disabled` | Two-step verification turned on or off |
+| `auth.mfa.verified` / `failed` / `locked_out` | Code accepted, wrong, or too many wrong codes |
+| `auth.logout` | Logged out |
+| `security.injection_attempt` | Someone sent `{"$gt": ""}`-style input (NoSQL injection) |
+| `security.rate_limited` | Too many attempts from one IP |
+
+**"Password hashing within logs":** passwords never appear in any log. When an event involves credentials, the log only contains hashes: failed-login usernames become a SHA-256 fingerprint (people sometimes type their password into the username box), and sign-ups record the hashing method (`scrypt`, N=16384, salted), never the password or its hash. An automated test checks that the typed password appears in no log entry.
+
+The log rotates weekly (`/etc/logrotate.d/fischer`) and keeps 8 weeks, compressed.
+
+---
+
+## Part 1 — Put the new code on GitHub (laptop, 10 minutes)
+
+The code comes as **four zips**, one per commit, so your GitHub history shows each step separately. For **each zip, in order**:
+
+1. Extract it in Downloads (right-click → **Extract All**).
+2. Copy it over your project (change the folder name to match the zip):
+   ```
+   robocopy "%USERPROFILE%\Downloads\fischer-m3-1-mfa-api\fischer" "%USERPROFILE%\Downloads\fischer-milestone-1\fischer" /E
+   ```
+3. Commit it with that zip's message:
+   ```
+   cd %USERPROFILE%\Downloads\fischer-milestone-1\fischer
+   git add -A
+   git commit -m "THE MESSAGE FOR THIS ZIP"
+   ```
+
+| Order | Zip | Commit message |
+| --- | --- | --- |
+| 1 | `fischer-m3-1-mfa-api.zip` | `Add two-step verification (TOTP) to the API` |
+| 2 | `fischer-m3-2-mfa-screens.zip` | `Add two-step verification screens to login and dashboard` |
+| 3 | `fischer-m3-3-security-log.zip` | `Add custom security log with hashed identifiers` |
+| 4 | `fischer-m3-4-docs.zip` | `Add Milestone 3 setup guide and update README` |
+
+After all four:
+```
+git push
+```
+
+---
+
+## Part 2 — Update the back end (10 minutes)
+
+Start the VMs in order: **Fischer-frontend**, then **Fisher-Database**, then **Fischer-backend**. Then from Windows Command Prompt:
+```
+ssh -p 2222 bladimir@localhost
+ssh bladimir@10.10.0.20
+```
+
+On the back end:
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/backend-deploy.sh
+```
+It doesn't ask for the database line this time; it reuses the saved one. It should end with:
+```
+Fischer API is running:  {"ok":true,"service":"fischer-api"}
+Security log:            /var/log/fischer/app.log
+```
+
+**Check the clock.** MFA codes only work if the back end's clock is right (within 30 seconds):
+```
+timedatectl
+```
+Look for **`System clock synchronized: yes`**. If it says `no`:
+```
+sudo systemctl restart systemd-timesyncd
+```
+Wait 30 seconds and check again.
+
+Then go back to the front end:
+```
+exit
+```
+
+---
+
+## Part 3 — Update the front end (2 minutes)
+
+On the front end:
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/frontend-deploy.sh
+```
+
+---
+
+## Part 4 — Try it (5 minutes)
+
+1. Open **http://localhost:8080** and log in.
+2. On the dashboard, scroll to **Two-step verification** → **Turn on**.
+3. On your phone, open **Google Authenticator** (or Microsoft Authenticator) → **+** → **Enter a setup key**:
+   - Account name: `Fischer`
+   - Key: the code shown on the page (spaces don't matter)
+   - Type: **Time based**
+4. Type the 6-digit code from the app → **Turn on**. The badge changes to **On**.
+5. **Log out**, then log in again. After your password, you're asked for the code. Enter the current one from the app.
+
+---
+
+## Part 5 — Show the logs (for your demo)
+
+**Custom security log** (back end):
+```
+sudo tail -n 20 /var/log/fischer/app.log
+```
+Watch it live while you log in from the browser:
+```
+sudo tail -f /var/log/fischer/app.log
+```
+Press **Ctrl + C** to stop.
+
+**Prove no password is in the log** (replace with the password you used):
+```
+sudo grep -c 'YOUR-PASSWORD' /var/log/fischer/app.log
+```
+→ `0`
+
+**System logs** (from Milestone 2, still required):
+
+| Log | VM | Command |
+| --- | --- | --- |
+| Website requests | Front end | `sudo tail -n 20 /var/log/nginx/fischer_access.log` |
+| API requests | Back end | `sudo journalctl -u fischer-api -n 20` |
+| Database | Database | `sudo tail -n 20 /var/log/mongodb/mongod.log` |
+| Firewall blocks | Any | `sudo journalctl -k --grep UFW -n 20` |
+| SSH logins | Any | `sudo journalctl -u ssh -n 20` |
+
+**System vs. custom:** system logs are written by the operating system and services (nginx, systemd, MongoDB, UFW) on their own. The custom log is written by Fischer's own code and records what *users* did (sign-ups, logins, failed attempts, MFA changes, attacks).
+
+**One screen with everything:** `sudo bash ~/fischer/deploy/status.sh` on the back end shows the API, the database connection, and the last 3 security events.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| "That code didn't match" every time | The back end's clock is off. Run `timedatectl` on the back end (see Part 2). Also make sure your phone's time is set automatically. |
+| Lost your phone / can't log in with MFA on | On the database VM, turn it off for that account: `mongosh "<MONGO_URI from /root/fischer-db-credentials.txt>"` then `db.users.updateOne({ username: "NAME" }, { $set: { mfaEnabled: false, mfaSecret: null } })` |
+| `/var/log/fischer/app.log` doesn't exist | It's created the first time something is logged. Log in once, then check again. If it still doesn't exist, run `sudo journalctl -u fischer-api -n 20` and look for "Audit log ... is not writable". |
+| `backend-deploy.sh` fails at `npm ci` | The back end needs internet (Adapter 1, NAT) to download packages. |
+| Login page shows the old version | Press **Ctrl + F5** to reload without the browser cache. |
