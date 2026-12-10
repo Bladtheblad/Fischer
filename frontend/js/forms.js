@@ -80,12 +80,51 @@ if (loginForm) {
     const result = await postJson('/api/auth/login', { identifier, password });
     setBusy(button, false);
 
-    if (result.ok) {
+    if (result.ok && result.data.mfaRequired) {
+      // Password accepted, but this account has two-step verification on.
+      showMfaStep();
+    } else if (result.ok) {
       window.location.href = 'dashboard.html';
     } else {
       showFieldErrors(result.data.fields);
       showMessage('login-message', result.data.error || 'Login failed. Please try again.', 'error');
       loginForm.password.value = '';
+    }
+  });
+}
+
+// ---------- Two-step verification (second step of login) ----------
+const mfaForm = document.getElementById('mfa-form');
+
+function showMfaStep() {
+  loginForm.hidden = true;
+  mfaForm.hidden = false;
+  document.getElementById('code').focus();
+}
+
+if (mfaForm) {
+  mfaForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    hideMessage('mfa-message');
+    const code = mfaForm.code.value.replace(/\s/g, '');
+    if (!setError('code', /^\d{6}$/.test(code) ? '' : 'Enter the 6 digits from your app.')) return;
+
+    const button = mfaForm.querySelector('button[type=submit]');
+    setBusy(button, true, 'Verifying…');
+    const result = await postJson('/api/auth/mfa/verify', { code });
+    setBusy(button, false);
+
+    if (result.ok) {
+      window.location.href = 'dashboard.html';
+    } else if (result.data.restart) {
+      // The 5-minute window ran out or there were too many wrong codes: start over.
+      mfaForm.hidden = true;
+      loginForm.hidden = false;
+      loginForm.password.value = '';
+      showMessage('login-message', result.data.error, 'error');
+    } else {
+      mfaForm.code.value = '';
+      showMessage('mfa-message', result.data.error || 'That code didn\'t work. Try again.', 'error');
     }
   });
 }

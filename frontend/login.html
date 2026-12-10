@@ -61,7 +61,27 @@
         <div class="form-message" id="login-message" role="status"></div>
 
         <p class="form-foot">New to Fischer? <a href="register.html">Create an account</a></p>
-        <p class="secure-note">🔒 Protected with hashed passwords and email verification</p>
+        <p class="secure-note">🔒 Protected with hashed passwords and two-step verification</p>
+      </form>
+
+      <!-- Step 2, shown only when the account has two-step verification on.
+           Submitted by js/forms.js to POST /api/auth/mfa/verify -->
+      <form class="panel auth-form" id="mfa-form" action="#" method="post" novalidate hidden>
+        <h1 class="serif">Two-step verification</h1>
+        <p class="subtitle">Open your authenticator app and enter the 6-digit code for <strong>Fischer</strong>.</p>
+
+        <div class="field">
+          <label for="code">6-digit code</label>
+          <input type="text" id="code" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="7" placeholder="123456" required>
+          <span class="field-error" id="code-error"></span>
+        </div>
+
+        <button type="submit" class="btn btn-gold btn-full">Verify</button>
+        <div class="form-message" id="mfa-message" role="status"></div>
+
+        <p class="form-foot"><a href="login.html" id="mfa-back">Back to log in</a></p>
+        <p class="secure-note">The code changes every 30 seconds.</p>
       </form>
     </section>
   </main>

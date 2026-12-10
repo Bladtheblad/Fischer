@@ -60,6 +60,57 @@
         <dt>Member since</dt><dd id="account-since"></dd>
       </dl>
     </section>
+
+    <section class="panel account security" id="security">
+      <div class="security-head">
+        <div>
+          <h2 class="serif">Two-step verification</h2>
+          <p class="muted">Ask for a 6-digit code from an authenticator app every time you log in.</p>
+        </div>
+        <span class="status-pill" id="mfa-status">Off</span>
+      </div>
+
+      <!-- Off: offer to turn it on -->
+      <div id="mfa-off" hidden>
+        <button type="button" class="btn btn-gold" id="mfa-start">Turn on</button>
+      </div>
+
+      <!-- Setting up: show the key and ask for the first code -->
+      <form id="mfa-setup" novalidate hidden>
+        <ol class="setup-steps">
+          <li>Install <strong>Google Authenticator</strong> or <strong>Microsoft Authenticator</strong> on your phone.</li>
+          <li>In the app, tap <strong>+</strong> → <strong>Enter a setup key</strong>.</li>
+          <li>Account name: <strong>Fischer</strong>. Key: the code below. Type: <strong>Time based</strong>.</li>
+          <li>Enter the 6-digit code the app shows.</li>
+        </ol>
+        <div class="secret-box">
+          <span class="secret" id="mfa-secret"></span>
+          <button type="button" class="btn btn-ghost btn-small" id="mfa-copy">Copy</button>
+        </div>
+        <div class="field">
+          <label for="mfa-setup-code">6-digit code from the app</label>
+          <input type="text" id="mfa-setup-code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456">
+          <span class="field-error" id="mfa-setup-code-error"></span>
+        </div>
+        <div class="button-row">
+          <button type="submit" class="btn btn-gold">Turn on</button>
+          <button type="button" class="btn btn-ghost" id="mfa-cancel">Cancel</button>
+        </div>
+      </form>
+
+      <!-- On: offer to turn it off (needs a current code) -->
+      <form id="mfa-on" novalidate hidden>
+        <p class="muted">To turn it off, enter a current code from your app.</p>
+        <div class="field">
+          <label for="mfa-off-code">6-digit code from the app</label>
+          <input type="text" id="mfa-off-code" class="code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456">
+          <span class="field-error" id="mfa-off-code-error"></span>
+        </div>
+        <button type="submit" class="btn btn-ghost">Turn off</button>
+      </form>
+
+      <div class="form-message" id="mfa-panel-message" role="status"></div>
+    </section>
   </main>
 
   <footer class="footer">
