@@ -6,9 +6,12 @@
 //   GET    /api/bankroll/sessions       list sessions, with optional filters:
 //                                       ?from=YYYY-MM-DD&to=YYYY-MM-DD&gameType=cash&stakes=0.25/0.50&q=casino
 //   DELETE /api/bankroll/sessions/:id   delete one of your sessions
+//   GET    /api/bankroll/stats          win rate, 95% confidence interval, std. dev., risk of ruin (same filters)
+//   PUT    /api/bankroll/settings       { startingBankroll } used for risk of ruin and the bankroll check
 
 const express = require('express');
 const { ObjectId } = require('mongodb');
+const { computeStats } = require('./stats');
 
 const MAX_AMOUNT = 1_000_000;
 const MAX_RESULTS = 500;
@@ -130,7 +133,7 @@ async function findSessions(pokerSessions, userId, query = {}) {
 
 // ---------- Routes ----------
 
-function createBankrollRouter({ pokerSessions, requireAuth, logInjection = () => {} }) {
+function createBankrollRouter({ users, pokerSessions, requireAuth, logInjection = () => {} }) {
   const router = express.Router();
   router.use(requireAuth);
 
@@ -154,6 +157,33 @@ function createBankrollRouter({ pokerSessions, requireAuth, logInjection = () =>
   router.get('/sessions', async (req, res) => {
     const sessions = await findSessions(pokerSessions, req.user._id, req.query);
     res.json({ sessions: sessions.map(publicSession), count: sessions.length });
+  });
+
+  // Stats for the (optionally filtered) sessions. Risk of ruin and the bankroll
+  // check use the user's current bankroll: their starting bankroll plus the
+  // profit from ALL their sessions, whatever the filters.
+  router.get('/stats', async (req, res) => {
+    const filtered = await findSessions(pokerSessions, req.user._id, req.query);
+    let bankroll = null;
+    if (typeof req.user.bankrollStart === 'number') {
+      const all = await findSessions(pokerSessions, req.user._id, {});
+      bankroll = round2(req.user.bankrollStart + all.reduce((sum, s) => sum + s.profit, 0));
+    }
+    res.json({
+      startingBankroll: typeof req.user.bankrollStart === 'number' ? req.user.bankrollStart : null,
+      stats: computeStats(filtered, { bankroll }),
+    });
+  });
+
+  // The bankroll you started tracking with (money set aside for poker).
+  router.put('/settings', async (req, res) => {
+    const amount = readAmount(req.body && req.body.startingBankroll);
+    if (amount === null || amount > MAX_AMOUNT) {
+      logInjection(req);
+      return res.status(400).json({ error: 'Enter your starting bankroll in dollars.', fields: { startingBankroll: 'Enter an amount.' } });
+    }
+    await users.updateOne({ _id: req.user._id }, { $set: { bankrollStart: round2(amount) } });
+    res.json({ startingBankroll: round2(amount) });
   });
 
   router.delete('/sessions/:id', async (req, res) => {

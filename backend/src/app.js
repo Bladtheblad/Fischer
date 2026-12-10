@@ -196,7 +196,7 @@ function createApp({ users, sessions, mfaChallenges, pokerSessions, config, audi
     res.json({ user: publicUser(req.user) });
   });
 
-  api.use('/bankroll', createBankrollRouter({ pokerSessions, requireAuth, logInjection }));
+  api.use('/bankroll', createBankrollRouter({ users, pokerSessions, requireAuth, logInjection }));
 
   api.use((req, res) => {
     res.status(404).json({ error: 'Not found.' });
