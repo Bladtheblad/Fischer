@@ -9,6 +9,8 @@ const { rateLimit } = require('./rateLimit');
 const { MFA_COOKIE, createChallenge, challengeCookieOptions, createMfaRouter } = require('./mfa');
 const { hashForLog, passwordHashSummary } = require('./logger');
 const { createBankrollRouter } = require('./bankroll');
+const { createTrainerRouter } = require('./trainer');
+const { createDealer } = require('./deckApi');
 
 const LOGIN_FAILED = 'Incorrect username/email or password.';
 
@@ -33,7 +35,8 @@ function nonStringFields(body) {
 
 // `audit` writes the custom security log (see logger.js). Tests and local
 // development leave it out, and nothing is logged.
-function createApp({ users, sessions, mfaChallenges, pokerSessions, config, audit = () => {} }) {
+// `dealCards` lets tests deal fixed cards; normally cards come from the Deck of Cards API.
+function createApp({ users, sessions, mfaChallenges, pokerSessions, trainerHands, config, audit = () => {}, dealCards, randomPosition }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -197,6 +200,11 @@ function createApp({ users, sessions, mfaChallenges, pokerSessions, config, audi
   });
 
   api.use('/bankroll', createBankrollRouter({ users, pokerSessions, requireAuth, logInjection }));
+
+  const deal = dealCards || createDealer({
+    onFallback: (err) => audit('trainer.deck_api_unavailable', null, { error: err.message, fallback: 'local shuffle' }),
+  });
+  api.use('/trainer', createTrainerRouter({ trainerHands, requireAuth, dealCards: deal, randomPosition }));
 
   api.use((req, res) => {
     res.status(404).json({ error: 'Not found.' });

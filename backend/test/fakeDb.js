@@ -94,6 +94,12 @@ class FakeCollection {
     return { matchedCount: found ? 1 : 0 };
   }
 
+  async deleteMany(filter) {
+    const before = this.docs.length;
+    this.docs = this.docs.filter((d) => !matches(d, filter));
+    return { deletedCount: before - this.docs.length };
+  }
+
   async deleteOne(filter) {
     const index = this.docs.findIndex((d) => matches(d, filter));
     if (index !== -1) this.docs.splice(index, 1);
@@ -107,6 +113,7 @@ function createFakeDb() {
     sessions: new FakeCollection(['tokenHash']),
     mfaChallenges: new FakeCollection(['tokenHash']),
     pokerSessions: new FakeCollection(),
+    trainerHands: new FakeCollection(),
   };
 }
 
