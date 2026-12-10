@@ -24,7 +24,7 @@ function hashForLog(value) {
   return `sha256:${digest.slice(0, 16)}`;
 }
 
-const WARN_EVENTS = /failed|locked_out|rate_limited|injection|invalid_input|enable_failed/;
+const WARN_EVENTS = /failed|locked_out|rate_limited|injection|invalid_input|enable_failed|unavailable/;
 
 function createAuditLogger({ file } = {}) {
   let stream = null;
