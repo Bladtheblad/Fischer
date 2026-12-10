@@ -8,6 +8,7 @@ const { COOKIE_NAME, createSession, findSession, deleteSession, readCookie } = r
 const { rateLimit } = require('./rateLimit');
 const { MFA_COOKIE, createChallenge, challengeCookieOptions, createMfaRouter } = require('./mfa');
 const { hashForLog, passwordHashSummary } = require('./logger');
+const { createBankrollRouter } = require('./bankroll');
 
 const LOGIN_FAILED = 'Incorrect username/email or password.';
 
@@ -32,7 +33,7 @@ function nonStringFields(body) {
 
 // `audit` writes the custom security log (see logger.js). Tests and local
 // development leave it out, and nothing is logged.
-function createApp({ users, sessions, mfaChallenges, config, audit = () => {} }) {
+function createApp({ users, sessions, mfaChallenges, pokerSessions, config, audit = () => {} }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -194,6 +195,8 @@ function createApp({ users, sessions, mfaChallenges, config, audit = () => {} })
   api.get('/auth/me', requireAuth, (req, res) => {
     res.json({ user: publicUser(req.user) });
   });
+
+  api.use('/bankroll', createBankrollRouter({ pokerSessions, requireAuth, logInjection }));
 
   api.use((req, res) => {
     res.status(404).json({ error: 'Not found.' });

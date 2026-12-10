@@ -1,17 +1,63 @@
 // A tiny in-memory stand-in for the MongoDB collections, used only by tests and
-// local development. Supports just the operations the app uses.
+// local development. Supports just the operations and query operators the app uses.
 
-let nextId = 1;
+const { ObjectId } = require('mongodb');
+
+function same(a, b) {
+  if (a instanceof ObjectId || b instanceof ObjectId) return String(a) === String(b);
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  return a === b;
+}
+
+function matchesCondition(value, cond) {
+  if (cond instanceof ObjectId || cond instanceof Date || cond === null || typeof cond !== 'object') {
+    return same(value, cond);
+  }
+  return Object.entries(cond).every(([op, arg]) => {
+    switch (op) {
+      case '$gt': return value > arg;
+      case '$gte': return value >= arg;
+      case '$lt': return value < arg;
+      case '$lte': return value <= arg;
+      case '$regex': return typeof value === 'string' && new RegExp(arg, cond.$options || '').test(value);
+      case '$options': return true;
+      default: throw new Error(`fakeDb does not support ${op}`);
+    }
+  });
+}
 
 function matches(doc, filter) {
   return Object.entries(filter).every(([key, cond]) => {
-    const value = doc[key];
-    if (cond && typeof cond === 'object' && !(cond instanceof Date) && '$gt' in cond) {
-      return value > cond.$gt;
-    }
-    if (cond instanceof Date) return value instanceof Date && value.getTime() === cond.getTime();
-    return value === cond;
+    if (key === '$or') return cond.some((sub) => matches(doc, sub));
+    return matchesCondition(doc[key], cond);
   });
+}
+
+class FakeCursor {
+  constructor(docs) {
+    this.docs = docs;
+  }
+
+  sort(spec) {
+    const keys = Object.entries(spec);
+    this.docs.sort((a, b) => {
+      for (const [key, dir] of keys) {
+        if (a[key] < b[key]) return -dir;
+        if (a[key] > b[key]) return dir;
+      }
+      return 0;
+    });
+    return this;
+  }
+
+  limit(n) {
+    this.docs = this.docs.slice(0, n);
+    return this;
+  }
+
+  async toArray() {
+    return this.docs.map((d) => ({ ...d }));
+  }
 }
 
 class FakeCollection {
@@ -28,7 +74,7 @@ class FakeCollection {
         throw err;
       }
     }
-    const stored = { _id: `id${nextId++}`, ...doc };
+    const stored = { _id: new ObjectId(), ...doc };
     this.docs.push(stored);
     return { insertedId: stored._id };
   }
@@ -36,6 +82,10 @@ class FakeCollection {
   async findOne(filter) {
     const found = this.docs.find((d) => matches(d, filter));
     return found ? { ...found } : null;
+  }
+
+  find(filter = {}) {
+    return new FakeCursor(this.docs.filter((d) => matches(d, filter)));
   }
 
   async updateOne(filter, update) {
@@ -56,6 +106,7 @@ function createFakeDb() {
     users: new FakeCollection(['usernameLower', 'email']),
     sessions: new FakeCollection(['tokenHash']),
     mfaChallenges: new FakeCollection(['tokenHash']),
+    pokerSessions: new FakeCollection(),
   };
 }
 

@@ -10,6 +10,7 @@ async function connectDatabase(uri, dbName) {
   const users = db.collection('users');
   const sessions = db.collection('sessions');
   const mfaChallenges = db.collection('mfaChallenges');
+  const pokerSessions = db.collection('pokerSessions');
 
   // Unique indexes: no two accounts can share a username (case-insensitive) or email.
   await users.createIndex({ usernameLower: 1 }, { unique: true });
@@ -23,7 +24,10 @@ async function connectDatabase(uri, dbName) {
   await mfaChallenges.createIndex({ tokenHash: 1 }, { unique: true });
   await mfaChallenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-  return { client, users, sessions, mfaChallenges };
+  // Poker sessions: each user's list is read newest first.
+  await pokerSessions.createIndex({ userId: 1, date: -1 });
+
+  return { client, users, sessions, mfaChallenges, pokerSessions };
 }
 
 // Shows where we're connecting without printing the password.
