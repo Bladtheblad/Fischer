@@ -6,6 +6,7 @@ const { hashPassword, verifyPassword, dummyHash } = require('./passwords');
 const { validateRegistration, validateLogin } = require('./validate');
 const { COOKIE_NAME, createSession, findSession, deleteSession, readCookie } = require('./sessions');
 const { rateLimit } = require('./rateLimit');
+const { MFA_COOKIE, createChallenge, challengeCookieOptions, createMfaRouter } = require('./mfa');
 
 const LOGIN_FAILED = 'Incorrect username/email or password.';
 
@@ -17,10 +18,11 @@ function publicUser(user) {
     username: user.username,
     email: user.email,
     createdAt: user.createdAt,
+    mfaEnabled: Boolean(user.mfaEnabled),
   };
 }
 
-function createApp({ users, sessions, config }) {
+function createApp({ users, sessions, mfaChallenges, config }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy);
@@ -60,6 +62,15 @@ function createApp({ users, sessions, config }) {
     next();
   }
 
+  // Creates a login session and sends the session cookie. Used by normal login,
+  // and by MFA login once the 6-digit code is accepted.
+  async function startSession(req, res, user) {
+    const token = await createSession(sessions, user._id, config.sessionDays);
+    await users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
+    res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: config.sessionDays * 24 * 60 * 60 * 1000 });
+    res.json({ message: 'Logged in.', user: publicUser(user) });
+  }
+
   const api = express.Router();
 
   api.get('/health', (req, res) => {
@@ -91,7 +102,7 @@ function createApp({ users, sessions, config }) {
         usernameLower,
         email: value.email,
         passwordHash: await hashPassword(value.password),
-        emailVerified: false, // used by email verification in Milestone 3
+        mfaEnabled: false, // two-step verification, turned on from the dashboard
         createdAt: now,
         lastLoginAt: null,
       };
@@ -132,13 +143,19 @@ function createApp({ users, sessions, config }) {
         return res.status(401).json({ error: LOGIN_FAILED });
       }
 
-      const token = await createSession(sessions, user._id, config.sessionDays);
-      await users.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } });
+      // Password is right. With MFA on, the user must also enter a code from
+      // their authenticator app: give them a 5-minute challenge, not a session.
+      if (user.mfaEnabled) {
+        const challenge = await createChallenge(mfaChallenges, user._id);
+        res.cookie(MFA_COOKIE, challenge, challengeCookieOptions(cookieOptions));
+        return res.json({ mfaRequired: true, message: 'Enter the 6-digit code from your authenticator app.' });
+      }
 
-      res.cookie(COOKIE_NAME, token, { ...cookieOptions, maxAge: config.sessionDays * 24 * 60 * 60 * 1000 });
-      res.json({ message: 'Logged in.', user: publicUser(user) });
+      await startSession(req, res, user);
     }
   );
+
+  api.use('/auth/mfa', createMfaRouter({ users, mfaChallenges, cookieOptions, requireAuth, startSession }));
 
   api.post('/auth/logout', async (req, res) => {
     await deleteSession(sessions, readCookie(req));

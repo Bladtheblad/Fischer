@@ -50,4 +50,4 @@ function readCookie(req, name = COOKIE_NAME) {
   return null;
 }
 
-module.exports = { COOKIE_NAME, createSession, findSession, deleteSession, readCookie };
+module.exports = { COOKIE_NAME, hashToken, createSession, findSession, deleteSession, readCookie };

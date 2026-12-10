@@ -55,6 +55,7 @@ function createFakeDb() {
   return {
     users: new FakeCollection(['usernameLower', 'email']),
     sessions: new FakeCollection(['tokenHash']),
+    mfaChallenges: new FakeCollection(['tokenHash']),
   };
 }
 

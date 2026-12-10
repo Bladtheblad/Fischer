@@ -9,6 +9,7 @@ async function connectDatabase(uri, dbName) {
 
   const users = db.collection('users');
   const sessions = db.collection('sessions');
+  const mfaChallenges = db.collection('mfaChallenges');
 
   // Unique indexes: no two accounts can share a username (case-insensitive) or email.
   await users.createIndex({ usernameLower: 1 }, { unique: true });
@@ -18,7 +19,11 @@ async function connectDatabase(uri, dbName) {
   await sessions.createIndex({ tokenHash: 1 }, { unique: true });
   await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
-  return { client, users, sessions };
+  // MFA login challenges: same idea as sessions, but they expire after 5 minutes.
+  await mfaChallenges.createIndex({ tokenHash: 1 }, { unique: true });
+  await mfaChallenges.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+  return { client, users, sessions, mfaChallenges };
 }
 
 // Shows where we're connecting without printing the password.

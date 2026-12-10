@@ -8,10 +8,10 @@ const { createApp } = require('./app');
 async function main() {
   const config = loadConfig();
   console.log(`Connecting to MongoDB at ${describeUri(config.mongoUri)} ...`);
-  const { client, users, sessions } = await connectDatabase(config.mongoUri, config.dbName);
+  const { client, users, sessions, mfaChallenges } = await connectDatabase(config.mongoUri, config.dbName);
   console.log('Connected to MongoDB.');
 
-  const app = createApp({ users, sessions, config });
+  const app = createApp({ users, sessions, mfaChallenges, config });
   const server = app.listen(config.port, config.host, () => {
     console.log(`Fischer API listening on ${config.host}:${config.port}`);
   });
