@@ -140,7 +140,8 @@ function computeStats(sessions, { bankroll = null } = {}) {
     bestSession: profits.length ? round(Math.max(...profits)) : null,
     worstSession: profits.length ? round(Math.min(...profits)) : null,
     bankroll: round(bankroll),
-    riskOfRuin: ror === null ? null : round(ror, 6),
+    // 4 significant digits, so a tiny risk shows as tiny instead of rounding to 0.
+    riskOfRuin: ror === null ? null : Number(ror.toPrecision(4)),
     bankrollCheck: bankrollCheck(sessions, bankroll),
     byStakes,
     series,

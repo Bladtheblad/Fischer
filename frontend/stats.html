@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bankroll Stats | Fischer</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <nav class="nav">
+    <a href="index.html" class="logo"><span class="chip"></span>Fischer</a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="stats.html" class="active">Stats</a>
+      <a href="dashboard.html#tools">Equity Calculator</a>
+      <a href="dashboard.html#tools">Pascal Trainer</a>
+    </div>
+    <div class="nav-actions">
+      <span class="nav-user" id="nav-user"></span>
+      <button type="button" class="btn btn-ghost" id="logout-button">Log out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard stats-page" id="stats-page" hidden>
+    <section class="dashboard-head">
+      <p class="eyebrow">Bankroll Stats Engine</p>
+      <h1 class="serif">Know your real win rate.</h1>
+      <p class="lead">Log every session. Fischer turns them into a win rate with a 95% confidence interval, your swings, and your risk of going broke.</p>
+    </section>
+
+    <!-- Filters: one row, above everything they affect -->
+    <form class="filters panel" id="filters" novalidate>
+      <div class="field"><label for="f-from">From</label><input type="date" id="f-from" name="from"></div>
+      <div class="field"><label for="f-to">To</label><input type="date" id="f-to" name="to"></div>
+      <div class="field">
+        <label for="f-game">Game</label>
+        <select id="f-game" name="gameType">
+          <option value="">All games</option>
+          <option value="cash">Cash games</option>
+          <option value="tournament">Tournaments</option>
+        </select>
+      </div>
+      <div class="field grow"><label for="f-q">Search</label><input type="search" id="f-q" name="q" placeholder="Location, stakes, or notes" maxlength="50"></div>
+      <button type="button" class="btn btn-ghost" id="f-clear">Clear</button>
+    </form>
+
+    <!-- Headline numbers -->
+    <section class="tiles" aria-live="polite">
+      <div class="tile panel">
+        <div class="tile-label">Total profit</div>
+        <div class="tile-value" id="t-profit">–</div>
+        <div class="tile-sub" id="t-profit-sub"></div>
+      </div>
+      <div class="tile panel">
+        <div class="tile-label">Win rate</div>
+        <div class="tile-value" id="t-rate">–</div>
+        <div class="tile-sub" id="t-ci"></div>
+      </div>
+      <div class="tile panel">
+        <div class="tile-label">Standard deviation</div>
+        <div class="tile-value" id="t-sd">–</div>
+        <div class="tile-sub">How big your swings are, per hour</div>
+      </div>
+      <div class="tile panel">
+        <div class="tile-label">Risk of ruin</div>
+        <div class="tile-value" id="t-ror">–</div>
+        <div class="tile-sub" id="t-ror-sub"></div>
+      </div>
+    </section>
+
+    <p class="stats-note" id="stats-note" hidden></p>
+
+    <!-- Bankroll graph -->
+    <section class="panel chart-panel">
+      <div class="chart-head">
+        <h2 class="serif">Running total and each session's result</h2>
+        <p class="muted" id="chart-key">Gold line: running total · Bars: each session (up = won, down = lost)</p>
+      </div>
+      <div class="chart-wrap" id="chart-wrap">
+        <svg id="chart" role="img" aria-label="Running total of poker profit, with each session's result as a bar"></svg>
+        <div class="chart-tip" id="chart-tip" hidden></div>
+        <p class="chart-empty" id="chart-empty" hidden>No sessions yet. Log your first one below.</p>
+      </div>
+    </section>
+
+    <div class="stats-columns">
+      <!-- Log a session -->
+      <form class="panel log-form" id="log-form" novalidate>
+        <h2 class="serif">Log a session</h2>
+        <div class="field-row">
+          <div class="field"><label for="s-date">Date</label><input type="date" id="s-date" name="date"><span class="field-error" id="s-date-error"></span></div>
+          <div class="field">
+            <label for="s-game">Game</label>
+            <select id="s-game" name="gameType"><option value="cash">Cash game</option><option value="tournament">Tournament</option></select>
+            <span class="field-error" id="s-game-error"></span>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="s-stakes">Stakes</label><input type="text" id="s-stakes" name="stakes" placeholder="0.25/0.50" maxlength="20"><span class="field-error" id="s-stakes-error"></span></div>
+          <div class="field"><label for="s-location">Location</label><input type="text" id="s-location" name="location" placeholder="Borgata, home game…" maxlength="60"><span class="field-error" id="s-location-error"></span></div>
+        </div>
+        <div class="field-row three">
+          <div class="field"><label for="s-buyin">Buy-in ($)</label><input type="number" id="s-buyin" name="buyIn" min="0" step="0.01" inputmode="decimal"><span class="field-error" id="s-buyin-error"></span></div>
+          <div class="field"><label for="s-cashout">Cash-out ($)</label><input type="number" id="s-cashout" name="cashOut" min="0" step="0.01" inputmode="decimal"><span class="field-error" id="s-cashout-error"></span></div>
+          <div class="field"><label for="s-hours">Hours</label><input type="number" id="s-hours" name="hours" min="0.25" max="48" step="0.25" inputmode="decimal"><span class="field-error" id="s-hours-error"></span></div>
+        </div>
+        <div class="field"><label for="s-notes">Notes (optional)</label><input type="text" id="s-notes" name="notes" maxlength="500" placeholder="Table was loose, ran KK into AA…"><span class="field-error" id="s-notes-error"></span></div>
+        <button type="submit" class="btn btn-gold">Save session</button>
+        <div class="form-message" id="log-message" role="status"></div>
+      </form>
+
+      <!-- Bankroll -->
+      <form class="panel bankroll-form" id="bankroll-form" novalidate>
+        <h2 class="serif">Your bankroll</h2>
+        <p class="muted">The money you set aside only for poker when you started tracking. Risk of ruin and the bankroll check use it.</p>
+        <div class="field">
+          <label for="b-start">Starting bankroll ($)</label>
+          <input type="number" id="b-start" min="0" step="1" inputmode="decimal" placeholder="1000">
+          <span class="field-error" id="b-start-error"></span>
+        </div>
+        <button type="submit" class="btn btn-ghost">Save bankroll</button>
+        <dl class="bankroll-facts">
+          <dt>Current bankroll</dt><dd id="b-current">–</dd>
+          <dt>Bankroll check</dt><dd id="b-check">–</dd>
+        </dl>
+        <div class="form-message" id="bankroll-message" role="status"></div>
+      </form>
+    </div>
+
+    <!-- Results by stakes -->
+    <section class="panel table-panel" id="stakes-panel" hidden>
+      <h2 class="serif">By stakes</h2>
+      <div class="table-scroll">
+        <table class="data-table" id="stakes-table">
+          <thead><tr><th>Game</th><th>Stakes</th><th class="num">Sessions</th><th class="num">Hours</th><th class="num">Profit</th><th class="num">$/hr</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Session list (also the table view of the graph) -->
+    <section class="panel table-panel">
+      <h2 class="serif">Sessions <span class="muted" id="session-count"></span></h2>
+      <div class="table-scroll">
+        <table class="data-table" id="session-table">
+          <thead><tr>
+            <th>Date</th><th>Game</th><th>Stakes</th><th>Location</th>
+            <th class="num">Hours</th><th class="num">Buy-in</th><th class="num">Cash-out</th><th class="num">Result</th><th class="num">$/hr</th><th></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="muted table-empty" id="table-empty" hidden>No sessions match.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 Fischer · IT 340 course project</span>
+    <span>For study and tracking only. No real-money play.</span>
+  </footer>
+
+  <script src="js/stats.js"></script>
+</body>
+</html>
