@@ -453,3 +453,84 @@ a { color: inherit; text-decoration: none; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---------- Pascal Trainer ---------- */
+.trainer-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin: 28px 0 20px; }
+.table-felt {
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 40%, #1d6b51 0%, var(--felt-2) 75%);
+}
+.seats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 18px; }
+.seat {
+  border: 1px solid var(--felt-line);
+  border-radius: var(--radius);
+  padding: 8px 4px;
+  text-align: center;
+  background: rgba(11, 46, 36, 0.6);
+}
+.seat-name { display: block; font-weight: 600; font-size: 14px; }
+.seat-state { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.seat.folded { opacity: 0.45; }
+.seat.you { border-color: var(--gold); background: rgba(216, 178, 90, 0.16); box-shadow: 0 0 0 2px rgba(216, 178, 90, 0.25); }
+.seat.you .seat-state { color: var(--gold); font-weight: 600; }
+.position-line { font-size: 16px; margin-bottom: 18px; }
+.position-line .muted { display: block; margin-top: 4px; }
+.hole-cards { display: flex; gap: 14px; justify-content: center; margin: 8px 0 24px; min-height: 140px; }
+.playing-card.big { width: 96px; height: 136px; font-size: 30px; padding: 10px 12px; border-radius: 12px; }
+.playing-card.big .suit { font-size: 44px; }
+.decision { display: flex; gap: 12px; justify-content: center; }
+.btn-big { min-width: 150px; padding: 14px 26px; font-size: 17px; }
+kbd {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 6px;
+  opacity: 0.7;
+}
+.feedback { margin-top: 20px; padding: 16px 18px; border-radius: var(--radius); background: rgba(11, 46, 36, 0.7); border: 1px solid var(--felt-line); }
+.feedback-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.feedback p { margin-bottom: 14px; }
+.verdict { font-family: 'Fraunces', Georgia, serif; font-size: 22px; font-weight: 700; }
+.verdict.good { color: var(--green); }
+.verdict.bad { color: var(--error); }
+.deal-source { margin-top: 16px; font-size: 12px; color: var(--muted); text-align: center; }
+.range-panel { padding: 22px 24px; }
+.range-panel h2 { font-size: 22px; margin-bottom: 4px; }
+.range-panel > .muted { margin-bottom: 14px; }
+.range-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
+.range-cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 3px;
+  background: rgba(11, 46, 36, 0.8);
+  color: #6f8b80;
+  font-variant-numeric: tabular-nums;
+}
+.range-cell.in { background: rgba(216, 178, 90, 0.75); color: var(--card-ink); }
+.range-cell.out { background: rgba(11, 46, 36, 0.9); color: #5f7a70; }
+.range-cell.you { outline: 3px solid #fff; outline-offset: -1px; position: relative; z-index: 1; }
+.range-key { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; align-items: center; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.swatch.in { background: rgba(216, 178, 90, 0.75); }
+.swatch.out { background: rgba(11, 46, 36, 0.9); border: 1px solid var(--felt-line); }
+.swatch.you { border: 2px solid #fff; }
+.trainer-tiles { margin-top: 0; }
+.acc-bar { display: inline-block; width: 110px; height: 8px; border-radius: 4px; background: var(--felt-dark); overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.acc-bar span { display: block; height: 100%; background: var(--gold); }
+.acc-label { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .trainer-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .seats { grid-template-columns: repeat(3, 1fr); }
+  .playing-card.big { width: 84px; height: 120px; }
+  .btn-big { min-width: 0; flex: 1; }
+  .range-cell { font-size: 8.5px; }
+  .table-felt { padding: 18px 14px; }
+}

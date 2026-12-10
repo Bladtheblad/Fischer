@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pascal Trainer | Fischer</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <nav class="nav">
+    <a href="index.html" class="logo"><span class="chip"></span>Fischer</a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="stats.html">Stats</a>
+      <a href="dashboard.html#tools">Equity Calculator</a>
+      <a href="trainer.html" class="active">Pascal Trainer</a>
+    </div>
+    <div class="nav-actions">
+      <span class="nav-user" id="nav-user"></span>
+      <button type="button" class="btn btn-ghost" id="logout-button">Log out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard trainer-page" id="trainer-page" hidden>
+    <section class="dashboard-head">
+      <p class="eyebrow">Pascal Preflop Trainer</p>
+      <h1 class="serif">Raise or fold?</h1>
+      <p class="lead">Everyone before you has folded. Decide whether to open-raise, using a standard 6-handed opening chart (100 big blinds). Named for Blaise Pascal, co-founder of probability theory.</p>
+    </section>
+
+    <div class="trainer-grid">
+      <!-- The hand -->
+      <section class="panel table-felt" aria-live="polite">
+        <div class="seats" id="seats" aria-label="Table positions"></div>
+
+        <p class="position-line">You're in the <strong id="position-name">…</strong> <span class="muted" id="position-note"></span></p>
+
+        <div class="hole-cards" id="hole-cards"></div>
+
+        <div class="decision" id="decision">
+          <button type="button" class="btn btn-gold btn-big" id="raise-button" disabled>Raise <kbd>R</kbd></button>
+          <button type="button" class="btn btn-ghost btn-big" id="fold-button" disabled>Fold <kbd>F</kbd></button>
+        </div>
+
+        <div class="feedback" id="feedback" hidden>
+          <div class="feedback-head">
+            <span class="verdict" id="verdict"></span>
+            <span class="muted" id="your-action"></span>
+          </div>
+          <p id="explanation"></p>
+          <button type="button" class="btn btn-gold" id="next-button">Next hand <kbd>N</kbd></button>
+        </div>
+
+        <p class="deal-source" id="deal-source"></p>
+        <div class="form-message" id="trainer-message" role="status"></div>
+      </section>
+
+      <!-- The chart for the position, revealed after answering -->
+      <section class="panel range-panel">
+        <h2 class="serif">Opening range: <span id="chart-position">…</span></h2>
+        <p class="muted" id="chart-caption">Answer to see the chart for this position.</p>
+        <div class="range-grid" id="range-grid" aria-label="13 by 13 grid of starting hands"></div>
+        <div class="range-key">
+          <span><i class="swatch in"></i> Raise</span>
+          <span><i class="swatch out"></i> Fold</span>
+          <span><i class="swatch you"></i> Your hand</span>
+          <span class="muted">Suited above the diagonal, offsuit below</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Progress -->
+    <section class="tiles trainer-tiles">
+      <div class="panel tile">
+        <div class="tile-label">Accuracy</div>
+        <div class="tile-value" id="t-accuracy">–</div>
+        <div class="tile-sub" id="t-accuracy-sub"></div>
+      </div>
+      <div class="panel tile">
+        <div class="tile-label">Hands played</div>
+        <div class="tile-value" id="t-played">0</div>
+        <div class="tile-sub" id="t-played-sub"></div>
+      </div>
+      <div class="panel tile">
+        <div class="tile-label">Current streak</div>
+        <div class="tile-value" id="t-streak">0</div>
+        <div class="tile-sub">Correct answers in a row</div>
+      </div>
+      <div class="panel tile">
+        <div class="tile-label">Last 20 hands</div>
+        <div class="tile-value" id="t-recent">–</div>
+        <div class="tile-sub">Are you improving?</div>
+      </div>
+    </section>
+
+    <div class="stats-note" id="tip" hidden></div>
+
+    <section class="panel table-panel">
+      <h2 class="serif">Accuracy by position</h2>
+      <div class="table-scroll">
+        <table class="data-table" id="position-table">
+          <thead>
+            <tr><th>Position</th><th class="num">Hands</th><th class="num">Correct</th><th>Accuracy</th><th class="num">Raised, should fold</th><th class="num">Folded, should raise</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 Fischer · IT 340 course project</span>
+    <span>For study and tracking only. No real-money play.</span>
+  </footer>
+
+  <script src="js/trainer.js"></script>
+</body>
+</html>
