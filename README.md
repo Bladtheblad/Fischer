@@ -18,7 +18,7 @@ Fischer is for study and tracking only. It involves no real-money play.
 | --- | --- | --- |
 | 1. Front end: Home, Login, Register pages hosted on 1 VM | Nov 10, 2026 | ✅ Done |
 | 2. Accounts and login across 3 VMs on a VLAN, password hashing, UFW, basic logs | Nov 24, 2026 | ✅ Done |
-| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | 🔨 In progress: MFA and security logs done |
+| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | 🔨 In progress: MFA, security logs, and Bankroll Stats done |
 
 ## Architecture
 
@@ -49,6 +49,25 @@ The VMs share a VirtualBox internal network (`fischer-vlan`, 10.10.0.0/24).
 | POST | `/api/auth/mfa/enable` | Finish turning it on with a 6-digit `code` |
 | POST | `/api/auth/mfa/verify` | Second login step: the 6-digit `code` |
 | POST | `/api/auth/mfa/disable` | Turn it off with a current `code` |
+| POST | `/api/bankroll/sessions` | Log a poker session: `date`, `gameType`, `stakes`, `location`, `buyIn`, `cashOut`, `hours`, `notes` |
+| GET | `/api/bankroll/sessions` | Your sessions, newest first; filters `from`, `to`, `gameType`, `stakes`, `q` (search) |
+| DELETE | `/api/bankroll/sessions/:id` | Delete one of your sessions |
+| GET | `/api/bankroll/stats` | Win rate, 95% confidence interval, standard deviation, risk of ruin, bankroll check (same filters) |
+| PUT | `/api/bankroll/settings` | Set your `startingBankroll` |
+
+## The math behind Bankroll Stats
+
+Each session has a profit r (cash-out − buy-in) and a length h in hours.
+
+| Stat | Formula | What it tells you |
+| --- | --- | --- |
+| Win rate | w = Σr ÷ Σh | Average profit per hour |
+| Standard deviation | σ = √( Σ(r − w·h)² ÷ h ÷ (n − 1) ) | How big your swings are, per hour |
+| 95% confidence interval | w ± 1.96 · σ ÷ √(Σh) | The range your true win rate is in; if it includes $0, you can't yet tell skill from luck |
+| Risk of ruin | e^(−2·w·B ÷ σ²) | Chance of ever losing your whole bankroll B (100% if w ≤ 0) |
+| Bankroll check | bankroll ÷ (100 big blinds) | Buy-ins for your main cash stakes; aim for 20–30+ |
+
+The formulas live in `backend/src/stats.js` and are tested against hand-worked numbers in `backend/test/stats.test.js`.
 
 ## Security
 
@@ -67,11 +86,11 @@ The VMs share a VirtualBox internal network (`fischer-vlan`, 10.10.0.0/24).
 ```
 fischer/
 ├── frontend/                 Static site served by nginx
-│   ├── index.html, login.html, register.html, dashboard.html
+│   ├── index.html, login.html, register.html, dashboard.html, stats.html
 │   ├── css/style.css
-│   └── js/forms.js, js/dashboard.js
+│   └── js/forms.js, js/dashboard.js, js/stats.js
 ├── backend/                  Node.js + Express API
-│   ├── src/                  server, routes, hashing, sessions, validation
+│   ├── src/                  server, routes, hashing, sessions, MFA, logging, bankroll, stats math
 │   └── test/                 automated tests (npm test)
 ├── deploy/                   Setup scripts for each VM
 │   ├── vm-init.sh            hostname + static VLAN IP
@@ -111,6 +130,6 @@ As required by the course guidelines:
 - **Milestone 1:** Claude generated the initial HTML, CSS, and JavaScript for the Home, Login, and Register pages, plus the nginx config and deploy script.
 - **Milestone 2:** Claude generated the back-end API (Express routes, scrypt hashing, sessions, validation, tests), the dashboard page, the front-end API integration, the MongoDB schema and indexes, and the VM setup scripts (VLAN, UFW, MongoDB, systemd).
 
-- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, and tests.
+- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, the Bankroll Stats Engine (sessions API, statistics formulas, Stats page and graph), and tests.
 
 I reviewed, tested, deployed, and configured everything on my VMs. Later AI-assisted work will be listed here and noted in commit messages.

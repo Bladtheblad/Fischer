@@ -1,4 +1,4 @@
-# Milestone 3 setup guide — Part A: MFA and security logs
+# Milestone 3 setup guide
 
 Milestone 3 requires (from the project spec):
 
@@ -179,3 +179,63 @@ sudo grep -c 'YOUR-PASSWORD' /var/log/fischer/app.log
 | `/var/log/fischer/app.log` doesn't exist | It's created the first time something is logged. Log in once, then check again. If it still doesn't exist, run `sudo journalctl -u fischer-api -n 20` and look for "Audit log ... is not writable". |
 | `backend-deploy.sh` fails at `npm ci` | The back end needs internet (Adapter 1, NAT) to download packages. |
 | Login page shows the old version | Press **Ctrl + F5** to reload without the browser cache. |
+
+---
+
+# Part B1 — Bankroll Stats Engine
+
+## What it adds
+
+A **Stats** page (`stats.html`, linked from the dashboard and the menu) where users:
+
+- **Log sessions:** date, cash game or tournament, stakes, location, buy-in, cash-out, hours, notes
+- **Search and filter** their history by date range, game type, or text (location, stakes, notes)
+- See their **win rate with a 95% confidence interval**, **standard deviation**, and **risk of ruin**
+- Set a **starting bankroll** and get a **bankroll check** for the stakes they play most
+- See a **graph** of their running total, with each session's result as a bar (hover for details)
+- See results **by stakes**, and **delete** a session (two clicks, so it can't happen by accident)
+
+Sessions are stored in a new MongoDB collection, `pokerSessions`, created automatically. Users can only ever see or delete their own sessions.
+
+## Commits (laptop)
+
+Same as Part A: extract each zip, `robocopy` it over your project, then commit with its message, **in order**:
+
+| Order | Zip | Commit message |
+| --- | --- | --- |
+| 5 | `fischer-m3-5-sessions-api.zip` | `Add bankroll sessions API (log, list, search, delete)` |
+| 6 | `fischer-m3-6-stats-engine.zip` | `Add stats engine: win rate CI, std dev, risk of ruin` |
+| 7 | `fischer-m3-7-stats-page.zip` | `Add Bankroll Stats page with bankroll graph` |
+| 8 | `fischer-m3-8-docs.zip` | `Document Bankroll Stats in README and setup guide` |
+
+Then `git push`.
+
+## Deploy (VMs)
+
+On the **back end** (`ssh -p 2222 bladimir@localhost`, then `ssh bladimir@10.10.0.20`):
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/backend-deploy.sh
+exit
+```
+
+On the **front end**:
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/frontend-deploy.sh
+```
+
+## Try it
+
+1. Open **http://localhost:8080**, press **Ctrl + F5**, and log in.
+2. On the dashboard, click **Open Bankroll Stats**.
+3. Under **Your bankroll**, enter a starting bankroll (for example `1000`) → **Save bankroll**.
+4. **Log a few sessions.** With 2 or more, the confidence interval, standard deviation, and risk of ruin appear.
+5. Hover over the graph to see each session's result and running total.
+
+## Explaining it
+
+- **Why a confidence interval?** A few lucky nights can make a losing player look like a winner. The interval shows the range the true win rate is in. If it includes $0/hr, the page says the sample is still too small.
+- **Why divide by hours in the standard deviation?** Sessions have different lengths. Treating each hour as an independent result means a session of h hours has variance σ²·h, so each squared miss is divided by h.
+- **Risk of ruin** is the standard result for a random walk with drift w and variance σ² per hour: the chance of ever hitting $0 from bankroll B is e^(−2wB/σ²).
+- **Security:** every field is validated on the server; amounts must be numbers or numeric text (so `{"$gt": 0}` is rejected and logged as an injection attempt); text search is escaped before it reaches MongoDB's `$regex`; every query includes the logged-in user's ID.
