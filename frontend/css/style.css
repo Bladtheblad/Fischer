@@ -534,3 +534,103 @@ kbd {
   .range-cell { font-size: 8.5px; }
   .table-felt { padding: 18px 14px; }
 }
+
+/* ---------- Equity Calculator ---------- */
+.small { font-size: 12.5px; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 24px 0 16px; }
+.equity-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-bottom: 20px; }
+.equity-setup, .picker-panel, .results-panel, .how-panel { padding: 22px 24px; }
+.equity-setup h2, .picker-panel h2, .results-panel h2, .how-panel h2 { font-size: 22px; margin-bottom: 12px; }
+.board-title { margin-top: 22px; }
+.board-title .muted { font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 400; }
+.player-row { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.player-name { font-weight: 600; font-size: 14px; min-width: 70px; }
+.slot-row { display: flex; gap: 8px; }
+.board-row { gap: 8px; margin-bottom: 8px; }
+.board-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.board-slot.gap { margin-left: 10px; }
+.slot-label { font-size: 11px; color: var(--muted); }
+.slot, .pick-card, .mini-card {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-radius: 6px;
+  font-weight: 700;
+  font-family: 'Inter', sans-serif;
+  line-height: 1;
+}
+.slot {
+  width: 52px;
+  height: 72px;
+  padding: 6px;
+  border: 2px dashed var(--felt-line);
+  background: var(--felt-dark);
+  color: var(--card-ink);
+  cursor: pointer;
+}
+.slot.filled { background: var(--card); border: 2px solid var(--card); }
+.slot.active { border: 2px solid var(--gold); box-shadow: 0 0 0 3px rgba(216, 178, 90, 0.3); }
+.slot.red, .pick-card.red, .mini-card.red { color: var(--red); }
+.mini-rank { font-size: 17px; }
+.mini-suit { align-self: flex-end; font-size: 20px; }
+.picker { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; }
+.pick-card {
+  aspect-ratio: 5 / 7;
+  padding: 3px 4px;
+  background: var(--card);
+  color: var(--card-ink);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.pick-card .mini-rank { font-size: 13px; }
+.pick-card .mini-suit { font-size: 14px; }
+.pick-card:hover:not(:disabled) { border-color: var(--gold); transform: translateY(-1px); }
+.pick-card:disabled { opacity: 0.18; cursor: not-allowed; }
+.calc-row { display: flex; align-items: center; gap: 10px; margin: 18px 0 14px; }
+.calc-row select {
+  background: var(--felt-dark);
+  color: var(--ink);
+  border: 1px solid var(--felt-line);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  font: 14px 'Inter', sans-serif;
+}
+.result-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.2fr) 2fr minmax(150px, 1fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--felt-line);
+}
+.result-row:last-child { border-bottom: 0; }
+.result-who { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.result-hand { display: inline-flex; gap: 4px; }
+.mini-card { width: 30px; height: 42px; padding: 3px 4px; background: var(--card); color: var(--card-ink); }
+.mini-card .mini-rank { font-size: 13px; }
+.mini-card .mini-suit { font-size: 13px; }
+.equity-bar { height: 14px; border-radius: 7px; background: var(--felt-dark); overflow: hidden; }
+.equity-bar span { display: block; height: 100%; background: rgba(216, 178, 90, 0.55); transition: width 0.4s; }
+.result-row.leader .equity-bar span { background: var(--gold); }
+.result-nums { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.result-nums strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.results-panel { margin-bottom: 20px; }
+.how-panel ul { margin-left: 18px; line-height: 1.7; color: var(--muted); font-size: 14.5px; }
+.how-panel li { margin-bottom: 8px; }
+.how-panel strong { color: var(--ink); }
+
+@media (max-width: 900px) {
+  .equity-grid { grid-template-columns: 1fr; }
+  .result-row { grid-template-columns: 1fr; gap: 8px; }
+  .result-nums { align-items: flex-start; }
+}
+@media (max-width: 480px) {
+  .slot { width: 44px; height: 62px; }
+  .board-row { gap: 5px; }
+  .board-slot.gap { margin-left: 4px; }
+  .picker { gap: 2px; }
+  .pick-card .mini-rank { font-size: 10px; }
+  .pick-card .mini-suit { font-size: 10px; }
+  .pick-card { padding: 2px; }
+}

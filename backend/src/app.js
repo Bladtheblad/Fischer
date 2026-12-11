@@ -11,6 +11,7 @@ const { hashForLog, passwordHashSummary } = require('./logger');
 const { createBankrollRouter } = require('./bankroll');
 const { createTrainerRouter } = require('./trainer');
 const { createDealer } = require('./deckApi');
+const { calculateEquity, readEquityRequest } = require('./equity');
 
 const LOGIN_FAILED = 'Incorrect username/email or password.';
 
@@ -205,6 +206,23 @@ function createApp({ users, sessions, mfaChallenges, pokerSessions, trainerHands
     onFallback: (err) => audit('trainer.deck_api_unavailable', null, { error: err.message, fallback: 'local shuffle' }),
   });
   api.use('/trainer', createTrainerRouter({ trainerHands, requireAuth, dealCards: deal, randomPosition }));
+
+  // Equity calculator. Simulations use CPU, so requests are rate-limited per IP.
+  api.post(
+    '/equity',
+    requireAuth,
+    rateLimit({ windowMs: 60 * 1000, max: 30, message: 'Too many calculations. Wait a minute and try again.', onLimit: logRateLimit }),
+    (req, res) => {
+      const request = readEquityRequest(req.body);
+      if (request.error) {
+        logInjection(req);
+        return res.status(400).json({ error: request.error });
+      }
+      const started = Date.now();
+      const result = calculateEquity(request);
+      res.json({ ...result, durationMs: Date.now() - started });
+    }
+  );
 
   api.use((req, res) => {
     res.status(404).json({ error: 'Not found.' });

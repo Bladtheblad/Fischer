@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equity Calculator | Fischer</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <nav class="nav">
+    <a href="index.html" class="logo"><span class="chip"></span>Fischer</a>
+    <div class="nav-links">
+      <a href="dashboard.html">Dashboard</a>
+      <a href="stats.html">Stats</a>
+      <a href="equity.html" class="active">Equity Calculator</a>
+      <a href="trainer.html">Pascal Trainer</a>
+    </div>
+    <div class="nav-actions">
+      <span class="nav-user" id="nav-user"></span>
+      <button type="button" class="btn btn-ghost" id="logout-button">Log out</button>
+    </div>
+  </nav>
+
+  <main class="dashboard equity-page" id="equity-page" hidden>
+    <section class="dashboard-head">
+      <p class="eyebrow">Monte Carlo Equity Calculator</p>
+      <h1 class="serif">Who's ahead, and by how much?</h1>
+      <p class="lead">Pick each player's two cards and, if you like, the board. Fischer deals out the rest thousands of times and counts how often each hand wins.</p>
+    </section>
+
+    <div class="presets" id="presets" aria-label="Example matchups">
+      <span class="muted">Try:</span>
+    </div>
+
+    <div class="equity-grid">
+      <!-- Hands and board -->
+      <section class="panel equity-setup">
+        <h2 class="serif">Hands</h2>
+        <div id="players"></div>
+        <button type="button" class="btn btn-ghost btn-small" id="add-player">+ Add player</button>
+
+        <h2 class="serif board-title">Board <span class="muted">(optional)</span></h2>
+        <div class="slot-row board-row" id="board"></div>
+        <p class="muted small">Leave empty for preflop, or add 3 (flop), 4 (turn) or 5 (river) cards.</p>
+
+        <div class="calc-row">
+          <label class="muted small" for="iterations">Simulations (preflop)</label>
+          <select id="iterations">
+            <option value="10000" selected>10,000</option>
+            <option value="25000">25,000</option>
+            <option value="50000">50,000</option>
+          </select>
+        </div>
+        <div class="button-row">
+          <button type="button" class="btn btn-gold" id="calculate">Calculate equity</button>
+          <button type="button" class="btn btn-ghost" id="clear-all">Clear all</button>
+        </div>
+        <div class="form-message" id="equity-message" role="status"></div>
+      </section>
+
+      <!-- Card picker -->
+      <section class="panel picker-panel">
+        <h2 class="serif">Pick a card</h2>
+        <p class="muted small" id="picker-hint">Choose a slot on the left, then a card here.</p>
+        <div class="picker" id="picker" aria-label="Deck of 52 cards"></div>
+      </section>
+    </div>
+
+    <!-- Results -->
+    <section class="panel results-panel" id="results" hidden aria-live="polite">
+      <h2 class="serif">Results</h2>
+      <p class="muted" id="method-line"></p>
+      <div id="result-rows"></div>
+    </section>
+
+    <section class="panel how-panel">
+      <h2 class="serif">How it works</h2>
+      <ul>
+        <li><strong>Before the flop</strong> there are about 1.7 million possible boards, so Fischer uses a <strong>Monte Carlo simulation</strong>: it deals thousands of random boards, finds the best hand on each with its own hand evaluator, and counts the wins. The result has a small <strong>margin of error</strong> (± shown next to each number, at 95% confidence), which shrinks as you run more simulations.</li>
+        <li><strong>On the flop, turn or river</strong> there are at most 990 ways to finish the board, so Fischer tries <strong>every one</strong> and the answer is exact.</li>
+        <li><strong>Equity</strong> = wins + half of two-way ties (a third of three-way ties, and so on). All players' equities add up to 100%.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 Fischer · IT 340 course project</span>
+    <span>For study and tracking only. No real-money play.</span>
+  </footer>
+
+  <script src="js/equity.js"></script>
+</body>
+</html>
