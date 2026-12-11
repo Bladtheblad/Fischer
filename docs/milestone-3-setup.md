@@ -313,3 +313,70 @@ sudo bash deploy/frontend-deploy.sh
 | Page says "dealt locally" | On the back end, run the `curl` command above. If it fails, the back end has no internet: in VirtualBox, check **fischer-backend → Settings → Network → Adapter 1** is **NAT** and **Cable Connected**. |
 | See API outages in the log | On the back end: `sudo grep deck_api_unavailable /var/log/fischer/app.log` |
 | "That hand is no longer open" | You dealt a new hand in another tab. Click **Next hand**. |
+
+---
+
+# Part B3 — Monte Carlo Equity Calculator
+
+## What it adds
+
+An **Equity Calculator** page (`equity.html`, linked from the dashboard and the menu):
+
+- Pick 2–6 players' cards and an optional board (flop, turn, river) from a 52-card picker.
+- **Calculate** shows each hand's equity (chance to win), wins, ties, and the made hand.
+- **Before the flop:** a Monte Carlo simulation of 10,000–50,000 random boards, with a ± margin of error.
+- **On the flop, turn or river:** an exact answer, trying every possible way to finish the board.
+- **Try** buttons load example matchups for your demo (AA vs KK, coin flip, flush draw vs set, 18 outs on the turn, 3-way all-in).
+
+No database changes and no new packages: the evaluator and simulation are plain JavaScript in `backend/src/evaluator.js` and `backend/src/equity.js`.
+
+## Commits (laptop)
+
+Same as before: extract each zip, `robocopy` it over your project, then commit with its message, **in order**:
+
+| Order | Zip | Commit message |
+| --- | --- | --- |
+| 13 | `fischer-m3-13-hand-evaluator.zip` | `Add poker hand evaluator for 5 to 7 card hands` |
+| 14 | `fischer-m3-14-equity-engine.zip` | `Add Monte Carlo and exact equity engine with API` |
+| 15 | `fischer-m3-15-equity-page.zip` | `Add Equity Calculator page with card picker` |
+| 16 | `fischer-m3-16-docs.zip` | `Document the Equity Calculator` |
+
+Then `git push`.
+
+## Deploy (VMs)
+
+On the **back end** (`ssh -p 2222 bladimir@localhost`, then `ssh bladimir@10.10.0.20`):
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/backend-deploy.sh
+exit
+```
+
+On the **front end**:
+```
+cd ~/fischer && git fetch && git reset --hard origin/main
+sudo bash deploy/frontend-deploy.sh
+```
+
+## Try it
+
+1. Open **http://localhost:8080**, press **Ctrl + F5**, and log in.
+2. On the dashboard, click **Open Equity Calculator**.
+3. Click **AA vs KK**: about **82% vs 18%**, labeled Monte Carlo with a ± margin.
+4. Click **18 outs on the turn**: exactly **40.91% vs 59.09%**, labeled Exact (44 river cards).
+
+## Explaining it
+
+- **What's equity?** Your share of the pot if the hand were played out many times: wins, plus a fair share of ties.
+- **Why Monte Carlo?** Before the flop there are about 1.7 million boards for 2 players. A random sample of 10,000 gets within about ±1 percentage point, in a fraction of the time. More simulations shrink the margin: it falls with the square root of N, so 4× the simulations halves the error.
+- **Why exact after the flop?** Only 990 turn-and-river combinations are left for two players (45 unseen cards, choose 2), so trying all of them is instant and has no error at all.
+- **How do you know the evaluator is right?** It's tested against all 2,598,960 five-card hands (exact known category counts) and 5,000 random 7-card showdowns compared with a separate brute-force evaluator.
+- **Security:** card input is validated (real cards only, no duplicates, 2 cards per player, 0/3/4/5 board cards); the simulation size is capped at 50,000; and the endpoint needs a login and is rate-limited to 30 calculations per minute, so nobody can tie up the back end's CPU.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| "Too many calculations" | The rate limit: wait a minute. |
+| "Player 1 needs 2 cards" or a board message | Fill in both cards for every player; the board needs 0, 3, 4 or 5 cards. |
+| Page shows the old dashboard without the Equity button | Press **Ctrl + F5**. |

@@ -18,7 +18,7 @@ Fischer is for study and tracking only. It involves no real-money play.
 | --- | --- | --- |
 | 1. Front end: Home, Login, Register pages hosted on 1 VM | Nov 10, 2026 | ✅ Done |
 | 2. Accounts and login across 3 VMs on a VLAN, password hashing, UFW, basic logs | Nov 24, 2026 | ✅ Done |
-| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | 🔨 In progress: MFA, security logs, Bankroll Stats, and Pascal Trainer done |
+| 3. Two-step verification (MFA), custom security logs, full poker features | Dec 8, 2026 | ✅ Done: MFA, security logs, Bankroll Stats, Pascal Trainer, Equity Calculator |
 
 ## Architecture
 
@@ -58,6 +58,7 @@ The VMs share a VirtualBox internal network (`fischer-vlan`, 10.10.0.0/24).
 | POST | `/api/trainer/answer` | Answer the dealt hand: `handId`, `action` (`raise` or `fold`); scored on the server |
 | GET | `/api/trainer/stats` | Trainer accuracy overall and by position, streak, coaching tip |
 | GET | `/api/trainer/ranges` | The opening chart for every position |
+| POST | `/api/equity` | Equity for 2–6 `hands` (2 cards each) and an optional `board` (0, 3, 4 or 5 cards); `iterations` 1,000–50,000 |
 
 ## The math behind Bankroll Stats
 
@@ -83,6 +84,17 @@ The trainer deals two cards and a table position (6-handed: UTG, HJ, CO, BTN, SB
 - **Progress:** accuracy overall and by position, current streak, last-20 accuracy, and a coaching tip for the weakest position (too loose or too tight).
 
 The ranges live in `backend/src/ranges.js`, written in standard range notation (`55+`, `A2s+`, `KTo+`).
+
+## Monte Carlo Equity Calculator
+
+Pick 2–6 hands and an optional board; Fischer shows each hand's chance of winning (equity), with wins and ties.
+
+- **Hand evaluator** (`backend/src/evaluator.js`, written from scratch): ranks the best 5-card hand out of 5–7 cards by counting ranks and using bitmasks for flushes and straights (including the A-2-3-4-5 "wheel"). Each hand gets a single number, so comparing hands is comparing numbers.
+- **Tested three ways:** hand-picked tie-break cases; all **2,598,960** five-card hands, which land exactly on the known category counts (40 straight flushes, 624 four of a kinds, 3,744 full houses, …); and 5,000 random 7-card showdowns cross-checked against a separate brute-force evaluator.
+- **Monte Carlo (preflop):** about 1.7 million boards are possible, so it deals 10,000–50,000 random boards and counts wins. The result comes with a 95% margin of error, ±1.96·√(p(1−p)/N).
+- **Exact (flop, turn, river):** at most 990 ways to finish the board (45 unseen cards, choose 2), so every one is tried.
+- **Checked against known matchups:** AA vs KK ≈ 82% / 18%, QQ vs AKo ≈ 57% / 43%, and A♥K♥ vs 2♣2♦ on Q♥J♥3♠7♣ = exactly 40.91% (18 outs of 44).
+- Simulations use CPU, so the endpoint requires a login and is limited to 30 calculations per minute per IP.
 
 ## Security
 
@@ -145,6 +157,6 @@ As required by the course guidelines:
 - **Milestone 1:** Claude generated the initial HTML, CSS, and JavaScript for the Home, Login, and Register pages, plus the nginx config and deploy script.
 - **Milestone 2:** Claude generated the back-end API (Express routes, scrypt hashing, sessions, validation, tests), the dashboard page, the front-end API integration, the MongoDB schema and indexes, and the VM setup scripts (VLAN, UFW, MongoDB, systemd).
 
-- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, the Bankroll Stats Engine (sessions API, statistics formulas, Stats page and graph), the Pascal Trainer (Deck of Cards API client, opening ranges, trainer API and page), and tests.
+- **Milestone 3:** Claude generated the two-step verification code (TOTP generator, API routes, login and dashboard screens), the custom security logger, log rotation config, the Bankroll Stats Engine (sessions API, statistics formulas, Stats page and graph), the Pascal Trainer (Deck of Cards API client, opening ranges, trainer API and page), the Equity Calculator (hand evaluator, Monte Carlo and exact equity engine, API and page), and tests.
 
 I reviewed, tested, deployed, and configured everything on my VMs. Later AI-assisted work will be listed here and noted in commit messages.
